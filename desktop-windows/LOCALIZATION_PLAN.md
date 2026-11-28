@@ -1,6 +1,6 @@
 # Desktop localization plan
 
-**Status:** core catalog coverage complete (2026-11-09); D7 usability copy cataloged on 2026-11-28. The app offers all twelve languages, persists the setting, localizes bundled desktop/shared labels, formats dates and numbers by locale, sets RTL for Arabic/Urdu, and keeps archival text independent. New D7 copy is machine-drafted and requires native-reader review before release.
+**Status:** core catalog coverage complete (2026-11-09); all 110 D7 usability strings have keyed translations in each of the eleven non-English locales (2026-11-28). The app offers all twelve languages, persists the setting, localizes bundled desktop/shared labels, formats dates and numbers by locale, sets RTL for Arabic/Urdu, and keeps archival text independent. D7 translations are machine-drafted and require native-reader review before release.
 
 ## D7 usability strings (2026-11-28)
 
@@ -13,15 +13,15 @@ The D7 sweep added a keyed translation catalog and a coverage checker. The catal
 - `it`: all 110 D7 strings translated (machine-drafted; native review required).
 - `pt`: all 110 D7 strings translated (machine-drafted; native review required).
 
-### English fallbacks
+The following seven locales were completed in the follow-up pass; all translations remain machine-drafted and need native review:
 
-- `hi`: D7 strings not already covered by the shared desktop catalog are intentionally left in English until reviewed translations are available.
-- `pl`: D7 strings not already covered by the shared desktop catalog are intentionally left in English until reviewed translations are available.
-- `fr`: D7 strings not already covered by the shared desktop catalog are intentionally left in English until reviewed translations are available.
-- `de`: D7 strings not already covered by the shared desktop catalog are intentionally left in English until reviewed translations are available.
-- `ur`: D7 strings not already covered by the shared desktop catalog are intentionally left in English until reviewed translations are available.
-- `tr`: D7 strings not already covered by the shared desktop catalog are intentionally left in English until reviewed translations are available.
-- `te`: D7 strings not already covered by the shared desktop catalog are intentionally left in English until reviewed translations are available.
+- `hi`: 110/110 strings translated.
+- `pl`: 110/110 strings translated.
+- `fr`: 110/110 strings translated.
+- `de`: 110/110 strings translated.
+- `ur`: 110/110 strings translated.
+- `tr`: 110/110 strings translated.
+- `te`: 110/110 strings translated.
 
 ### Strings covered
 
@@ -170,7 +170,7 @@ The main app's default interface catalog is defined in `escriptorium/app/escript
 
 1. ~~Establish locale catalogs and parity checks for bundled desktop/shared labels.~~ Implemented in `app/src/i18n.js`; the audit reports no missing catalog entries.
 2. ~~Add saved language preference, locale formatting, RTL behavior, and source-text direction isolation.~~ Implemented.
-3. Fluent review of terminology, completeness, and RTL behavior remains.
+3. Fluent review of terminology, completeness, and RTL behavior remains; no locale has been represented as natively reviewed.
 4. Exercise representative workflows in every locale with AI mocked; no paid calls for localization QA.
 5. Keep language choice separate from recognition language/script guidance. Changing UI language must not alter page images, transcription, or stored text.
 
