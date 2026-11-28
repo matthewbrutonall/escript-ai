@@ -394,8 +394,12 @@ function dismissNotice(id, { silent = false } = {}) {
   const index = notices.findIndex((item) => item.id === id);
   if (index < 0) return;
   const [removed] = notices.splice(index, 1);
-  if (!silent) removed.onDismiss?.();
+  if (!silent) Promise.resolve(removed.onDismiss?.()).catch((error) => console.error('Notice dismissal could not be saved', error));
   renderNotices();
+}
+async function stampAttemptNoticeDismissed(attemptId) {
+  const current = await byId('attempts', attemptId);
+  if (current) await transaction('attempts', 'readwrite', (store) => store.put({ ...current, noticeDismissedAt: Date.now() }));
 }
 function renderNotices() {
   const bar = document.querySelector('#notice-bar');
@@ -415,42 +419,45 @@ function setProject(project) {
   for (const item of notices.filter((notice) => notice.pageId != null)) dismissNotice(item.id, { silent: true });
   dismissNotice('layout-undo', { silent: true }); state.lastLayoutDelete = null; state.checkedPageIds.clear(); state.lastCheckedPageIndex = null;
   state.project = project;
-  state.selectedPage = null;
-  state.sourceAttemptId = null;
   state.drawMode = null;
-  state.selectedRegionId = null;
-  state.selectedLineId = null;
-  state.regions = [];
-  state.lines = [];
-  document.querySelector('#attempt-panel').hidden = true;
   document.querySelector('#project-title').textContent = project?.name ?? t('No project open');
   document.querySelector('#project-folder-status').textContent = project?.folderPath ? `${t('Project folder')} · ${project.folderPath}` : t('Stored on this device; no project folder connected.');
   document.querySelector('#crumb-project').textContent = project?.name ?? t('Workspace');
   document.querySelector('#add-pages').disabled = !project;
   document.querySelector('#empty-state').hidden = Boolean(project);
   document.querySelector('#editor-layout').hidden = !project;
-  document.querySelector('#export-text').disabled = true;
-  document.querySelector('#export-page-xml').disabled = true;
   document.querySelector('#backup-project').disabled = !project;
   document.querySelector('#export-project-text').disabled = !project;
   const deleteProject = document.querySelector('#delete-project');
   if (deleteProject) deleteProject.disabled = !project;
-  updateRunButton();
-  document.querySelector('#transcript').value = '';
   document.querySelector('#preset').value = project?.preset ?? 'diplomatic';
   document.querySelector('#instruction').value = project?.instruction ?? '';
   document.querySelector('#compare-models').value = project?.compareModels ?? '';
-  state.draftSource = ''; state.readingModel = null; renderDraftLabel();
-  document.querySelector('#character-count').textContent = `0 ${t('characters')}`;
-  document.querySelector('#image-placeholder').hidden = false;
-  document.querySelector('#image-canvas').hidden = true;
-  document.querySelector('#line-count').textContent = '0';
-  document.querySelector('#line-list').innerHTML = `<div class="attempt-empty">${t('Draw a region, then add lines over the image.')}</div>`;
-  if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
-  state.imageUrl = null;
+  resetSelectedPage();
   renderProjectSwitcher();
   renderPages();
   renderNotices(); renderPageSelectionBar();
+}
+
+function resetSelectedPage() {
+  state.selectedPage = null; state.regions = []; state.lines = []; state.sourceAttemptId = null; state.selectedLineId = null; state.selectedRegionId = null;
+  if (state.imageUrl) URL.revokeObjectURL(state.imageUrl); state.imageUrl = null;
+  document.querySelector('#attempt-panel').hidden = true;
+  document.querySelector('#export-text').disabled = true;
+  document.querySelector('#export-page-xml').disabled = true;
+  document.querySelector('#transcript').value = '';
+  document.querySelector('#image-name').textContent = '';
+  document.querySelector('#image-dimensions').textContent = '';
+  document.querySelector('#crumb-page').textContent = t('Choose a page');
+  document.querySelector('#line-list').replaceChildren();
+  document.querySelector('#line-count').textContent = '0';
+  document.querySelector('#character-count').textContent = `0 ${t('characters')}`;
+  document.querySelector('#image-placeholder').hidden = false;
+  document.querySelector('#image-canvas').hidden = true;
+  document.querySelector('#source-image').removeAttribute('src');
+  document.querySelector('#save-state').textContent = t('No unsaved changes');
+  state.draftSource = ''; state.readingModel = null; renderDraftLabel();
+  updateRunButton(); renderNotices();
 }
 
 function renderDraftLabel() { const label = document.querySelector('#draft-label'); if (!label) return; label.textContent = state.readingModel ? t('Reading with {model}…', { model: state.readingModel }) : (state.draftSource ? t(state.draftSource) : t('No text yet')); }
@@ -568,7 +575,7 @@ async function selectPage(id) {
   await renderLayout();
   await renderAttempts();
   const latestAttempt = (await allFrom('attempts', 'pageId', page.id)).sort((a, b) => b.createdAt - a.createdAt)[0];
-  if (latestAttempt && ['failed', 'interrupted'].includes(latestAttempt.status) && !latestAttempt.noticeDismissedAt) showNotice({ id: 'attempt-' + latestAttempt.id, pageId: page.id, message: latestAttempt.status === 'interrupted' ? t('The app closed before this request finished. Gemini may have received it and it may have been billed.') : t('Reading failed: {reason}', { reason: latestAttempt.error || 'Request failed' }), actions: latestAttempt.operation === 'comparison' ? [{ label: t('Show attempts'), run: showAttempts }] : [{ label: t('Try again'), run: (noticeId) => { dismissNotice(noticeId); latestAttempt.operation === 'segmentation' ? suggestLayoutWithAi() : readWithAi(); } }, { label: t('Show attempts'), run: showAttempts }], onDismiss: () => transaction('attempts', 'readwrite', (store) => store.put({ ...latestAttempt, noticeDismissedAt: Date.now() })) });
+  if (latestAttempt && ['failed', 'interrupted'].includes(latestAttempt.status) && !latestAttempt.noticeDismissedAt) showNotice({ id: 'attempt-' + latestAttempt.id, pageId: page.id, message: latestAttempt.status === 'interrupted' ? t('The app closed before this request finished. Gemini may have received it and it may have been billed.') : t('Reading failed: {reason}', { reason: latestAttempt.error || 'Request failed' }), actions: latestAttempt.operation === 'comparison' ? [{ label: t('Show attempts'), run: showAttempts }] : [{ label: t('Try again'), run: (noticeId) => { dismissNotice(noticeId); latestAttempt.operation === 'segmentation' ? suggestLayoutWithAi() : readWithAi(); } }, { label: t('Show attempts'), run: showAttempts }], onDismiss: () => stampAttemptNoticeDismissed(latestAttempt.id) });
   renderNotices();
 }
 
@@ -1076,7 +1083,8 @@ async function openProjectFolder() {
     }
     await restoreProject(await readProjectFolder(folderPath), folderPath);
   } catch (error) {
-    toast(`Could not open project folder: ${String(error?.message ?? error).slice(0, 300)}`);
+    const message = String(error?.message ?? error).replace(/AIza[\w-]{20,}/g, '[redacted key]').slice(0, 300);
+    showNotice({ kind: 'error', message: t('Could not open project folder: {reason}', { reason: message }) });
   }
 }
 
@@ -1449,7 +1457,7 @@ document.querySelector('#delete-layout').addEventListener('click', async () => {
   await persistProjectFolder(state.selectedPage?.projectId);
   await renderLayout();
   state.lastLayoutDelete = { ...snapshot, after: layoutSignature() };
-  showNotice({ id: 'layout-undo', kind: 'info', pageId: snapshot.pageId, message: t('Deleted {what}.', { what: 'layout' }), actions: [{ label: t('Undo'), run: undoLayoutDelete }] });
+  showNotice({ id: 'layout-undo', kind: 'info', pageId: snapshot.pageId, message: t('Layout deleted.'), actions: [{ label: t('Undo'), run: undoLayoutDelete }] });
 });
 
 document.querySelector('#page-select-all').addEventListener('click', () => { state.pages.forEach((page) => state.checkedPageIds.add(page.id)); renderPages(); });
@@ -1475,19 +1483,15 @@ async function deleteCheckedPages() {
   await renderPages(); toast(t('{n} pages deleted', { n: removedPages.length }));
   if (failed) showNotice({ kind: 'warning', message: t('{n} image files could not be removed from the project folder.', { n: failed }) });
 }
-function resetSelectedPage() {
-  state.selectedPage = null; state.regions = []; state.lines = []; state.sourceAttemptId = null; state.selectedLineId = null; state.selectedRegionId = null;
-  if (state.imageUrl) URL.revokeObjectURL(state.imageUrl); state.imageUrl = null;
-  document.querySelector('#transcript').value = ''; document.querySelector('#image-canvas').hidden = true; document.querySelector('#image-placeholder').hidden = false; document.querySelector('#image-name').textContent = ''; document.querySelector('#crumb-page').textContent = t('Choose a page'); document.querySelector('#line-list').replaceChildren(); document.querySelector('#attempt-panel').hidden = true; state.draftSource = ''; renderDraftLabel(); updateRunButton(); renderNotices();
-}
-
 document.querySelector('#delete-project-name').addEventListener('input', () => { document.querySelector('#delete-project-submit').disabled = document.querySelector('#delete-project-name').value.trim() !== state.project?.name; });
 const deleteProjectButton = document.createElement('button'); deleteProjectButton.id = 'delete-project'; deleteProjectButton.className = 'text-button danger-text'; deleteProjectButton.textContent = t('Delete project'); document.querySelector('.project-file-actions').append(deleteProjectButton);
 deleteProjectButton.addEventListener('click', async () => {
   if (!state.project) return; await flushLineEdits({ syncPageText: true }); await flushTextSave();
+  if (state.reading) { toast('Wait for the current AI request to finish.'); return; }
   const project = state.project; document.querySelector('#delete-project-name').value = ''; document.querySelector('#delete-project-submit').disabled = true;
   document.querySelector('#delete-project-copy').textContent = t('The project folder at {path} is left on disk. Delete it yourself if you no longer need it.', { path: project.folderPath || t('not connected') });
   if (await confirmDialog('#delete-project-confirm') !== 'delete' || document.querySelector('#delete-project-name').value.trim() !== project.name) return;
+  if (state.reading) { toast('Wait for the current AI request to finish.'); return; }
   const pages = await allFrom('pages', 'projectId', project.id); const ids = new Set(pages.map((page) => page.id)); const stores = ['projects', 'pages', 'attempts', 'textRevisions', 'regions', 'lines', 'chatMessages'];
   const rows = Object.fromEntries(await Promise.all(stores.slice(2).map(async (name) => [name, (await allFrom(name)).filter((item) => ids.has(item.pageId))])));
   await new Promise((resolve, reject) => { const tx = state.db.transaction(stores, 'readwrite'); tx.objectStore('projects').delete(project.id); pages.forEach((page) => tx.objectStore('pages').delete(page.id)); for (const name of stores.slice(2)) for (const row of rows[name]) tx.objectStore(name).delete(row.id); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
@@ -1638,7 +1642,9 @@ async function readWithAi() {
   const img = document.querySelector('#source-image');
   const imageTokens = gemini.estimateImageTokens(img.naturalWidth, img.naturalHeight);
   const sizeMb = (page.image.size / 1048576).toFixed(1);
-  const prompt = gemini.buildPrompt(document.querySelector('#preset').value, document.querySelector('#instruction').value);
+  const preset = document.querySelector('#preset').value;
+  const instruction = document.querySelector('#instruction').value;
+  const prompt = gemini.buildPrompt(preset, instruction);
   const inputTokens = (imageTokens || 0) + Math.ceil(prompt.length / 4), outputTokens = await expectedOutputTokens(model, 1500);
   const ok = await confirmPaidRequest({ title: 'Send this page to Gemini?', sends: [`“${page.name}” (${new Intl.NumberFormat(locale).format(sizeMb)} MB image)`, 'Your transcription instructions'], destination: `Google Gemini (${model}). The image leaves this device.`, estimate: costLabel(model, inputTokens, outputTokens), notes: ['Billed to the account that owns the API key.', 'No automatic retry.'] });
   if (!ok) return;
@@ -1682,7 +1688,7 @@ async function readWithAi() {
     await transaction('attempts', 'readwrite', (store) => store.put({ ...attempt, status: 'failed', error: message, completedAt: Date.now() })).catch(() => {});
     await persistProjectFolder(page.projectId).catch(() => {});
     if (state.selectedPage?.id === page.id) await renderAttempts();
-    showNotice({ id: 'attempt-' + attempt.id, pageId: page.id, message: t('Reading failed: {reason}', { reason: message }), actions: [{ label: t('Try again'), run: (id) => { dismissNotice(id); readWithAi(); } }, { label: t('Show attempts'), run: showAttempts }], onDismiss: () => transaction('attempts', 'readwrite', (store) => store.put({ ...attempt, noticeDismissedAt: Date.now() })) });
+    showNotice({ id: 'attempt-' + attempt.id, pageId: page.id, message: t('Reading failed: {reason}', { reason: message }), actions: [{ label: t('Try again'), run: (id) => { dismissNotice(id); readWithAi(); } }, { label: t('Show attempts'), run: showAttempts }], onDismiss: () => stampAttemptNoticeDismissed(attempt.id) });
   } finally {
     state.reading = false;
     state.readingModel = null; renderDraftLabel();
@@ -1727,7 +1733,7 @@ async function compareModels() {
         await persistProjectFolder(page.projectId);
         results.push(completed);
       } catch (error) {
-        const failed = { ...attempt, status: 'failed', error: String(error?.message ?? error).slice(0, 500), completedAt: Date.now() };
+        const failed = { ...attempt, status: 'failed', error: String(error?.message ?? error).replace(/AIza[\w-]{20,}/g, '[redacted key]').slice(0, 500), completedAt: Date.now() };
         await transaction('attempts', 'readwrite', (store) => store.put(failed));
         await persistProjectFolder(page.projectId);
         results.push(failed);
@@ -1845,7 +1851,8 @@ async function sendChatMessage() {
     await transaction('chatMessages', 'readwrite', (store) => store.add({ id: makeId(), pageId: page.id, role: 'assistant', text: result.text, reply: parsed.reply, proposals: parsed.proposals, model: result.model, finishReason: result.finishReason ?? null, createdAt: Date.now(), status: 'completed', usage: { promptTokens: result.promptTokens ?? null, outputTokens: result.outputTokens ?? null, totalTokens: result.totalTokens ?? null } }));
     await persistProjectFolder(page.projectId);
   } catch (error) {
-    await transaction('chatMessages', 'readwrite', (store) => store.add({ id: makeId(), pageId: page.id, role: 'assistant', text: `Request failed: ${String(error?.message ?? error).slice(0, 500)}`, model, createdAt: Date.now(), status: 'failed' }));
+    const message = String(error?.message ?? error).replace(/AIza[\w-]{20,}/g, '[redacted key]').slice(0, 500);
+    await transaction('chatMessages', 'readwrite', (store) => store.add({ id: makeId(), pageId: page.id, role: 'assistant', text: `Request failed: ${message}`, model, createdAt: Date.now(), status: 'failed' }));
     await persistProjectFolder(page.projectId).catch(() => {});
   } finally {
     state.reading = false;
@@ -1917,7 +1924,7 @@ async function suggestLayoutWithAi() {
     await transaction('attempts', 'readwrite', (store) => store.put({ ...attempt, status: 'failed', error: message, completedAt: Date.now() })).catch(() => {});
     await persistProjectFolder(page.projectId).catch(() => {});
     if (state.selectedPage?.id === page.id) await renderAttempts();
-    showNotice({ id: 'attempt-' + attempt.id, pageId: page.id, message: t('Layout suggestion failed: {reason}', { reason: message }), actions: [{ label: t('Try again'), run: (id) => { dismissNotice(id); suggestLayoutWithAi(); } }, { label: t('Show attempts'), run: showAttempts }] });
+    showNotice({ id: 'attempt-' + attempt.id, pageId: page.id, message: t('Layout suggestion failed: {reason}', { reason: message }), actions: [{ label: t('Try again'), run: (id) => { dismissNotice(id); suggestLayoutWithAi(); } }, { label: t('Show attempts'), run: showAttempts }], onDismiss: () => stampAttemptNoticeDismissed(attempt.id) });
   } finally { state.reading = false; updateRunButton(); }
 }
 
@@ -1934,7 +1941,7 @@ async function discardAllProposals() {
   await new Promise((resolve, reject) => { const tx = state.db.transaction(['regions', 'lines'], 'readwrite'); regions.forEach((region) => tx.objectStore('regions').delete(region.id)); lines.forEach((line) => tx.objectStore('lines').delete(line.id)); state.lines.filter((line) => !ids.has(line.regionId)).map((line, order) => ({ ...line, order })).forEach((line) => tx.objectStore('lines').put(line)); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
   const remaining = state.lines.filter((line) => !ids.has(line.regionId)).map((line, order) => ({ ...line, order }));
   if (remaining.length) await syncPageTextFromLines(remaining); else { const attempts = (await allFrom('attempts', 'pageId', state.selectedPage.id)).filter((attempt) => regions.some((region) => region.sourceAttemptId === attempt.id)).sort((a, b) => a.createdAt - b.createdAt); const oldest = attempts[0]; if (oldest?.previousPageText !== undefined && oldest.hadLinesBefore === false) { await savePageText(state.selectedPage, oldest.previousPageText, oldest.previousTextSource, oldest.previousSourceAttemptId); document.querySelector('#transcript').value = oldest.previousPageText; } else await syncPageTextFromLines([]); }
-  await persistProjectFolder(state.project.id); await renderLayout(); state.lastLayoutDelete = { ...snapshot, after: layoutSignature() }; showNotice({ id: 'layout-undo', kind: 'info', pageId: snapshot.pageId, message: t('Deleted {what}.', { what: 'suggested layout' }), actions: [{ label: t('Undo'), run: undoLayoutDelete }] });
+  await persistProjectFolder(state.project.id); await renderLayout(); state.lastLayoutDelete = { ...snapshot, after: layoutSignature() }; showNotice({ id: 'layout-undo', kind: 'info', pageId: snapshot.pageId, message: t('Suggested layout discarded.'), actions: [{ label: t('Undo'), run: undoLayoutDelete }] });
 }
 
 function lineRecordsCount(regions, regionIndex, lineIndex) {

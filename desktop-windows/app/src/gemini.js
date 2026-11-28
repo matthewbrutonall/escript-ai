@@ -4,7 +4,7 @@
 // The key is never held in page code or browser storage.
 
 export const DEFAULT_MODEL = 'gemini-2.5-flash';
-// USD per million standard-tier tokens; checked 2026-11-21 against https://ai.google.dev/gemini-api/docs/pricing
+// USD per million standard-tier tokens; checked 2026-11-28 against https://ai.google.dev/gemini-api/docs/pricing. Gemini 2.5 Flash and Pro are scheduled to route to newer models from 2026-12-01, so recheck before then.
 const PRICES = [
   ['gemini-2.5-flash-lite', { input: 0.10, output: 0.40 }],
   ['gemini-2.5-flash', { input: 0.30, output: 2.50 }],

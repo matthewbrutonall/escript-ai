@@ -160,7 +160,7 @@ export default {
                     // build the transcription options array once per document
                     const baseTransOpts = rawTranscriptions.map((t) => ({
                         value: String(t.id || t.pk),
-                        label: t.name,
+                        label: `${t.name}${t.ai_gate && t.ai_gate.state !== "training-eligible" ? " " + this.$t("training.needsReview") : ""}`,
                     }));
 
                     groups[docId] = {
