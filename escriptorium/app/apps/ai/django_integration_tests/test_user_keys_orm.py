@@ -132,6 +132,39 @@ class UserKeyTests(TestCase):
         self.assertEqual(AIJob.objects.count(), jobs_before)
         self.assertEqual(AIUsageLedger.objects.count(), 0)
 
+    def _ai_transcribe_request(self, monthly_usd):
+        document = self.factory.make_document(owner=self.user)
+        part = self.factory.make_part(document=document)
+        seed = Transcription.objects.create(document=document, name='seed layer')
+        self.factory.make_content(part, amount=1, transcription=seed)
+        AIUserQuota.objects.create(user=self.user, monthly_usd=monthly_usd)
+        self.client.force_login(self.user)
+        with patch('ai.tasks.ai_transcribe.delay') as delay:
+            response = self.client.post(
+                '/api/documents/%s/ai_transcribe/' % document.pk,
+                data={'backend': self.config.pk, 'parts': [part.pk], 'layer_name': 'AI — new layer'},
+                content_type='application/json',
+            )
+        return document, response, delay
+
+    def test_refused_ai_transcribe_creates_no_layer(self):
+        jobs_before = AIJob.objects.count()
+        document, response, delay = self._ai_transcribe_request(monthly_usd=0.000000001)
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('budget', response.content.decode().lower())
+        self.assertFalse(Transcription.objects.filter(document=document, name='AI — new layer').exists())
+        self.assertEqual(AIJob.objects.count(), jobs_before)
+        delay.assert_not_called()
+
+    def test_allowed_ai_transcribe_creates_the_named_layer(self):
+        document, response, delay = self._ai_transcribe_request(monthly_usd=100)
+        self.assertEqual(response.status_code, 200, response.content)
+        layer = Transcription.objects.get(document=document, name='AI — new layer')
+        job = AIJob.objects.get(document=document)
+        self.assertEqual(job.transcription_id, layer.pk)
+        delay.assert_called_once()
+        self.assertEqual(delay.call_args.kwargs['transcription_pk'], layer.pk)
+
     def test_collection_training_validation_blocks_raw_ai_layer_before_model_creation(self):
         document = self.factory.make_document(owner=self.user)
         part = self.factory.make_part(document=document)
