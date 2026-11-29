@@ -411,15 +411,18 @@ export const fixAiLine = async ({
         backend,
     });
 
+// The server creates (or reuses) the layer named layerName only after its
+// policy and budget checks pass, so a refused job leaves no empty layer.
 export const transcribeDocumentAI = async ({
     documentId,
     backend,
     transcription,
+    layerName,
     parts,
 }) =>
     await axios.post(`/documents/${documentId}/ai_transcribe/`, {
         backend,
-        transcription,
+        ...(transcription ? { transcription } : { layer_name: layerName }),
         parts,
     });
 

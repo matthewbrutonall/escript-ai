@@ -3,7 +3,6 @@ import {
     cancelTask,
     createTranscriptionLayer,
     exportDocument,
-    estimateAiTranscription,
     queueImport,
     segmentDocument,
     trainRecognizerModel,
@@ -12,7 +11,6 @@ import {
     transcribeDocumentAI,
 } from "../../../src/api";
 import initialFormState from "../util/initialFormState";
-import i18n from "../../i18n";
 
 // initial state
 const state = () => ({
@@ -307,13 +305,16 @@ const actions = {
     async transcribeDocument({ rootState }, { documentId, parts }) {
         const selected = rootState?.forms?.transcribe?.model || "";
         if (String(selected).startsWith("ai:")) {
-            let estimate = null;
-            try {
-                ({ data: estimate } = await estimateAiTranscription({ documentId, backend: String(selected).slice(3), parts }));
-            } catch (_) {
-                throw new Error(i18n.t("transcribe.estimateFailed"));
-            }
-            if (estimate?.allowed !== true) throw new Error(estimate?.reason || i18n.t("transcribe.estimateFailed"));
+            // AI jobs: the server checks policy and budget, then creates the
+            // layer itself. Nothing is created here, so a refusal (shown by the
+            // caller's error handler) leaves no empty layer behind.
+            await transcribeDocumentAI({
+                documentId,
+                backend: String(selected).slice(3),
+                layerName: rootState.forms.transcribe.layerName,
+                parts,
+            });
+            return;
         }
         // first, create a transcription layer by POSTing the name to the endpoint
         const { data } = await createTranscriptionLayer({
@@ -323,21 +324,12 @@ const actions = {
         // then, use the result to set the "transcription" param to new layer's pk
         if (data) {
             const transcription = data.pk;
-            if (String(selected).startsWith("ai:")) {
-                await transcribeDocumentAI({
-                    documentId,
-                    backend: String(selected).slice(3),
-                    transcription,
-                    parts,
-                });
-            } else {
-                await transcribeDocument({
-                    documentId,
-                    model: selected,
-                    transcription,
-                    parts,
-                });
-            }
+            await transcribeDocument({
+                documentId,
+                model: selected,
+                transcription,
+                parts,
+            });
         } else {
             throw new Error("Unable to create transcription layer.");
         }

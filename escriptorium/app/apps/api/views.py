@@ -750,6 +750,7 @@ class DocumentViewSet(ModelViewSet):
             'created_at': j.created_at,
             'layer': j.transcription.name if j.transcription_id else '',
             'backend': j.backend.name if j.backend_id else '',
+            'is_local': bool(j.backend.is_local) if j.backend_id else False,
         } for j in qs])
 
     @action(detail=True, methods=['get'])
@@ -933,11 +934,12 @@ class DocumentViewSet(ModelViewSet):
 
     @action(detail=True, methods=['post'])
     def bulk_move_parts(self, request, pk=None):
+        document = self.get_object()
         # move multiple parts
         data = request.data
         # we pass parts in POST data since this is on a Document
         part_pks = data.pop("parts")
-        parts = DocumentPart.objects.filter(document=pk, pk__in=part_pks).order_by("order")
+        parts = DocumentPart.objects.filter(document=document, pk__in=part_pks).order_by("order")
         serializer = PartBulkMoveSerializer(parts=parts, data=data)
         if serializer.is_valid() and parts.count():
             serializer.bulk_move()
@@ -1911,7 +1913,9 @@ class VirtualCollectionViewSet(ModelViewSet):
         # prefetch related objects to prevent n+1 queries
         items_qs = (
             collection.virtualcollectionitem_set.select_related(
-                "document_part", "document_part__document"
+                "document_part", "document_part__document",
+                # transcription_gate_state reads the layer's review gate.
+                "transcription_layer", "transcription_layer__ai_gate",
             )
             .all()
             .order_by("id")

@@ -51,7 +51,7 @@ def assert_training_eligible(transcription, gate=None):
     if gate.state != 'training-eligible':
         raise LayerNotEligible(
             f"AI layer is {gate.state}, not training-eligible. "
-            "Review the sample first.")
+            "Review the sample first, under “AI layer review” on the document page.")
 
 
 def finalise_gate(gate, rows, *, min_n=50, pct=0.02, rng=None):

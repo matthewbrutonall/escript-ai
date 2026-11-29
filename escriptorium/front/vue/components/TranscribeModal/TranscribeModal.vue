@@ -22,7 +22,21 @@
             <p v-if="isAiModel && estimateState === 'loading'">{{ $t('transcribe.estimating') }}</p>
             <EscrAlert v-if="isAiModel && estimateState === 'ready' && estimate && estimate.allowed" color="secondary" :message="estimateMessage" />
             <EscrAlert v-else-if="isAiModel && estimateState === 'ready' && estimate && !estimate.allowed" color="danger" :message="estimate.reason" />
-            <p v-else-if="isAiModel && estimateState === 'failed'">{{ $t('transcribe.estimateFailed') }}</p>
+            <p
+                v-else-if="isAiModel && estimateState === 'failed'"
+                class="escr-help-text"
+                data-estimate-failed
+            >
+                {{ $t('transcribe.estimateFailed') }}
+                <button
+                    type="button"
+                    class="escr-estimate-retry"
+                    data-estimate-retry
+                    @click="refreshEstimate"
+                >
+                    {{ $t('transcribe.retryEstimate') }}
+                </button>
+            </p>
             <AutocompleteField
                 :label="$t('transcribe.model')"
                 :disabled="disabled || (!models && !aiBackends.length)"
@@ -150,7 +164,10 @@ export default {
          * or layer name
          */
         invalid() {
-            return !this.layerName || !this.model || (this.isAiModel && (this.estimateState !== "ready" || !this.estimate || !this.estimate.allowed));
+            // Only a refusal from the estimate blocks submission. A failed or
+            // pending estimate does not: the server re-checks policy and budget
+            // on submit and when the job runs.
+            return !this.layerName || !this.model || (this.isAiModel && this.estimateState === "ready" && Boolean(this.estimate) && !this.estimate.allowed);
         },
         estimateMessage() {
             if (!this.estimate) return "";
@@ -295,6 +312,14 @@ export default {
 };
 </script>
 <style scoped>
+.escr-estimate-retry {
+    background: none;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    padding: 0;
+    text-decoration: underline;
+}
 .escr-overwrite-warn {
     color: var(--warning, #e0b25a);
     margin: 0.35rem 0 0;

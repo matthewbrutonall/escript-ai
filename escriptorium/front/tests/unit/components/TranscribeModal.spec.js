@@ -25,12 +25,27 @@ describe("TranscribeModal budget estimate", () => {
         expect(TranscribeModal.computed.invalid.call(vm)).toBe(true);
     });
 
-    it("does not allow submission until the estimate succeeds", () => {
+    it("allows submission while the estimate is pending, failed or allowed", () => {
         const vm = context();
-        expect(TranscribeModal.computed.invalid.call(vm)).toBe(true);
+        for (const estimateState of ["idle", "loading", "failed"]) {
+            vm.estimateState = estimateState;
+            vm.estimate = null;
+            expect(TranscribeModal.computed.invalid.call(vm)).toBe(false);
+        }
         vm.estimateState = "ready";
         vm.estimate = { allowed: true };
         expect(TranscribeModal.computed.invalid.call(vm)).toBe(false);
+    });
+
+    it("retries a failed estimate", async () => {
+        estimateAiTranscription.mockRejectedValueOnce(new Error("network"));
+        estimateAiTranscription.mockResolvedValueOnce({ data: { allowed: true } });
+        const vm = context();
+        await TranscribeModal.methods.refreshEstimate.call(vm);
+        expect(vm.estimateState).toBe("failed");
+        await TranscribeModal.methods.refreshEstimate.call(vm);
+        expect(vm.estimateState).toBe("ready");
+        expect(vm.estimate).toEqual({ allowed: true });
     });
 
     it("refreshes the estimate when the selected pages change", async () => {

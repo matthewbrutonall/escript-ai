@@ -4,6 +4,7 @@ import ImportImagesForm from "../../../vue/components/ImportModal/ImportImagesFo
 
 const localVue = createLocalVue();
 localVue.use(Vuex);
+localVue.prototype.$t = (key) => key;
 
 // The previous attempt at this fix read Dropzone.prototype.defaultOptions, which
 // does not exist in the bundled build. Unit testing the handler in isolation did

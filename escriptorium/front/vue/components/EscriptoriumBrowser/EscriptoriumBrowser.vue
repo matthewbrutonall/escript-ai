@@ -314,13 +314,14 @@ export default {
             if (!this.currentDocument) return null;
             // pull from stored default if exists
             const existingDefault = this.defaultTranscriptions[this.currentDocument.pk];
-            if (existingDefault) return existingDefault;
+            const stored = this.currentDocument.transcriptions?.find((t) => String(t.id || t.pk) === String(existingDefault));
+            if (stored && (!stored.ai_gate || stored.ai_gate.state === "training-eligible")) return existingDefault;
             // otherwise, use "manual" or first transcription
             if (this.currentDocument.transcriptions?.length) {
                 const manual = this.currentDocument.transcriptions.find(
                     (t) => t.name === "manual"
                 );
-                const firstTranscription = this.currentDocument.transcriptions[0];
+                const firstTranscription = this.currentDocument.transcriptions.find((t) => !t.ai_gate || t.ai_gate.state === "training-eligible") || this.currentDocument.transcriptions[0];
                 return manual
                     ? (manual.id || manual.pk)
                     : (firstTranscription.id ||firstTranscription.pk);
@@ -338,7 +339,7 @@ export default {
                 const id = t.id || t.pk;
                 return {
                     value: String(id), // Cast to string to match HTML values
-                    label: t.name,
+                    label: `${t.name}${t.ai_gate && t.ai_gate.state !== "training-eligible" ? " " + this.$t("training.needsReview") : ""}`,
                     selected: id === this.defaultTranscription,
                 };
             });
