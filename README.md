@@ -134,6 +134,37 @@ Then:
 
 Developers can read [ARCHITECTURE.md](ARCHITECTURE.md) for the internal design.
 
+## Windows desktop app (prototype)
+
+There is also a separate desktop app for Windows, in
+[`desktop-windows/`](desktop-windows/README.md). It is for one person working
+on their own computer, without setting up a server.
+
+- Add page images to a project, ask Google Gemini for a draft transcription,
+  and correct it line by line beside the image.
+- Draw or adjust page regions and lines, compare several Gemini models, and
+  discuss a page in a chat that can suggest line corrections.
+- Export plain text or PAGE XML, and save a project to a folder or a portable
+  project file.
+- The interface is available in the same twelve languages as the main app.
+
+Gemini is a **paid** Google service. Each user adds their own Gemini API key
+in the app's settings, and it is stored in the Windows Credential Manager on
+their computer. Every request shows what will be sent and an estimated cost,
+and nothing is sent until you confirm. Images and text otherwise stay on your
+computer; see the [privacy policy](CODE_SIGNING_POLICY.md#privacy-policy).
+The desktop app does not train models; that stays in the main application.
+
+**Download:** the installer is on the
+[Releases page](https://github.com/matthewbrutonall/escript-ai/releases).
+
+**Status:** this is a prototype. The installer is not yet code-signed, so
+Windows shows a "Windows protected your PC" warning; choose **More info**, then
+**Run anyway**. Free signing through SignPath Foundation is being applied for (see
+the [code signing policy](CODE_SIGNING_POLICY.md)). Installing, upgrading and
+uninstalling have not yet been tested widely on Windows. To build it yourself,
+see [`desktop-windows/README.md`](desktop-windows/README.md).
+
 ## Sample / spike code
 
 - `phase0-spike/` — **synthetic** colour-key demo (`spike.py`) plus a **masks-only** ALTO fixture (`_hard_seg.xml`). Generated PNGs and live-run `_results.json` are gitignored. Unpublished page images are **not** in this repository.
@@ -152,6 +183,8 @@ python3 -m unittest ai.tests -v
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — design (colour-keyed JSON, dispatch, quality gate)
 - [STATUS.md](STATUS.md) — current capability and roadmap
+- [desktop-windows/README.md](desktop-windows/README.md) — the Windows desktop app (prototype)
+- [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) — Windows installer signing and the desktop app's privacy policy
 - [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md) — upstream and dependencies
 - [CONTRIBUTING.md](CONTRIBUTING.md) — tests, adapters, guards
 - [LICENSE](LICENSE) — MIT for Escript AI; upstream licences unchanged
