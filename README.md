@@ -134,6 +134,32 @@ Then:
 
 Developers can read [ARCHITECTURE.md](ARCHITECTURE.md) for the internal design.
 
+## Windows desktop app (prototype)
+
+There is also a separate desktop app for Windows, in
+[`desktop-windows/`](desktop-windows/README.md). It is for one person working
+on their own computer, without setting up a server.
+
+- Add page images to a project, ask Google Gemini for a draft transcription,
+  and correct it line by line beside the image.
+- Draw or adjust page regions and lines, compare several Gemini models, and
+  discuss a page in a chat that can suggest line corrections.
+- Export plain text or PAGE XML, and save a project to a folder or a portable
+  project file.
+- The interface is available in the same twelve languages as the main app.
+
+Gemini is a **paid** service and uses your own API key, which is kept in the
+Windows Credential Manager. Every request shows what will be sent and an
+estimated cost, and nothing is sent until you confirm. Images and text
+otherwise stay on your computer. The desktop app does not train models; that
+stays in the main application.
+
+**Status:** this is a prototype. There is no published download yet, and the
+test installer is not code-signed, so Windows shows a security warning before
+it runs. Installing, upgrading and uninstalling have not yet been tested on
+Windows. To build it yourself, see
+[`desktop-windows/README.md`](desktop-windows/README.md).
+
 ## Sample / spike code
 
 - `phase0-spike/` — **synthetic** colour-key demo (`spike.py`) plus a **masks-only** ALTO fixture (`_hard_seg.xml`). Generated PNGs and live-run `_results.json` are gitignored. Unpublished page images are **not** in this repository.
@@ -152,6 +178,7 @@ python3 -m unittest ai.tests -v
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — design (colour-keyed JSON, dispatch, quality gate)
 - [STATUS.md](STATUS.md) — current capability and roadmap
+- [desktop-windows/README.md](desktop-windows/README.md) — the Windows desktop app (prototype)
 - [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md) — upstream and dependencies
 - [CONTRIBUTING.md](CONTRIBUTING.md) — tests, adapters, guards
 - [LICENSE](LICENSE) — MIT for Escript AI; upstream licences unchanged
