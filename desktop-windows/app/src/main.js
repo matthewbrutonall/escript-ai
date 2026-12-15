@@ -56,7 +56,7 @@ app.innerHTML = `
         <div class="pages-heading">
           <span>Pages</span>
           <button id="add-pages" class="text-button" disabled>＋ <span>Add</span></button>
-          <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden />
+          <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.jpe,.jfif,.webp" multiple hidden />
         </div>
         <div id="page-selection-bar" class="page-selection-bar" hidden><span id="page-selection-count"></span><button id="page-select-all" class="text-button">Select all</button><button id="page-select-none" class="text-button">Clear</button><button id="page-delete-selected" class="text-button danger-text" disabled>Delete</button></div>
         <div id="page-list" class="page-list"></div>
@@ -1091,8 +1091,15 @@ async function openProjectFolder() {
 async function addImages(files) {
   await flushLineEdits({ syncPageText: true });
   if (!state.project) return;
+  const mimeByExtension = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jpe: 'image/jpeg', jfif: 'image/jpeg', webp: 'image/webp' };
+  const aliases = { 'image/jpg': 'image/jpeg', 'image/pjpeg': 'image/jpeg' };
   const supportedTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
-  const supported = [...files].filter((file) => supportedTypes.has(file.type));
+  const supported = [...files].map((file) => {
+    const reportedType = aliases[file.type.toLowerCase()] ?? file.type.toLowerCase();
+    const extension = file.name.split('.').pop().toLowerCase();
+    const mimeType = supportedTypes.has(reportedType) ? reportedType : mimeByExtension[extension];
+    return mimeType ? { name: file.name, mimeType, image: file.type === mimeType ? file : new Blob([file], { type: mimeType }) } : null;
+  }).filter(Boolean);
   const rejected = files.length - supported.length;
   if (!supported.length) { toast('Choose one or more image files.'); return; }
   const firstOrder = state.pages.length;
@@ -1100,7 +1107,7 @@ async function addImages(files) {
     const tx = state.db.transaction('pages', 'readwrite');
     supported.forEach((file, offset) => tx.objectStore('pages').add({
       id: makeId(), projectId: state.project.id, order: firstOrder + offset,
-      name: file.name, mimeType: file.type, image: file, text: '', textSource: '', createdAt: Date.now(),
+      name: file.name, mimeType: file.mimeType, image: file.image, text: '', textSource: '', createdAt: Date.now(),
     }));
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);
@@ -1526,8 +1533,15 @@ document.querySelector('#project-file-input').addEventListener('change', async (
   event.target.value = '';
 });
 document.querySelector('#image-input').addEventListener('change', async (event) => {
-  await addImages(event.target.files);
-  event.target.value = '';
+  const input = event.currentTarget;
+  try {
+    await addImages(input.files);
+  } catch (error) {
+    const reason = String(error?.message ?? error).replace(/AIza[\w-]{20,}/g, '[redacted key]').slice(0, 300);
+    showNotice({ kind: 'error', message: t('Image import failed: {reason}', { reason }) });
+  } finally {
+    input.value = '';
+  }
 });
 document.querySelector('#transcript').addEventListener('input', () => scheduleTextSave());
 document.querySelector('#export-text').addEventListener('click', exportText);
